@@ -1,16 +1,28 @@
 import dev.kikugie.stonecutter.StonecutterSettings
 
 pluginManagement {
-	repositories {
-		maven("https://maven.fabricmc.net/")
-		maven("https://maven.architectury.dev")
-		maven("https://maven.minecraftforge.net/")
-		maven("https://maven.neoforged.net/releases/")
-		maven("https://maven.kikugie.dev/releases/")
-		maven("https://maven.kikugie.dev/snapshots/")
-		mavenCentral()
-		gradlePluginPortal()
-	}
+    repositories {
+        mavenCentral()
+        maven("https://maven.kikugie.dev/releases/") {
+            content { includeGroup("dev.kikugie.stonecutter"); includeGroup("dev.kikugie"); includeGroup("dev.kikugie.j52j") }
+        }
+        maven("https://maven.kikugie.dev/snapshots/") {
+            content { includeGroup("dev.kikugie.stonecutter"); includeGroup("dev.kikugie"); includeGroup("dev.kikugie.j52j") }
+        }
+        maven("https://maven.architectury.dev") {
+            content { includeGroup("dev.architectury.loom"); includeGroup("dev.architectury"); includeGroup("architectury-plugin"); includeGroup("architectury-plugin.gradle.plugin") }
+        }
+        maven("https://maven.fabricmc.net/") {
+            content { includeGroup("net.fabricmc"); includeGroup("fabric-loom") }
+        }
+        maven("https://maven.minecraftforge.net/") {
+            content { includeGroup("net.minecraftforge"); includeGroup("de.oceanlabs.mcp"); includeGroup("net.md-5") }
+        }
+        maven("https://libraries.minecraft.net/") {
+            content { includeGroup("com.mojang") }
+        }
+        gradlePluginPortal()
+    }
 }
 
 plugins {

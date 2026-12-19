@@ -1,8 +1,8 @@
 @file:Suppress("UnstableApiUsage")
 
 plugins {
-    kotlin("jvm") version "2.0.21"
-    id("dev.architectury.loom") version "1.9.436"
+    kotlin("jvm") version "1.9.22"
+    id("dev.architectury.loom") version "1.7-SNAPSHOT"
     id("architectury-plugin") version "3.4-SNAPSHOT"
     id("dev.kikugie.j52j") version "1.0.2"
 }
@@ -11,53 +11,46 @@ val mod = ModData(project)
 val loader = LoaderData(project, loom.platform.get().name.lowercase())
 val minecraftVersion = MinecraftVersionData(stonecutter)
 val awName = "allthetrims.accesswidener"
-val runtimeTrimsVersion = property("runtimetrims").toString().let {
-    if (it.contains('+')) it else "$it+$minecraftVersion"
-}
-val yaclVersion = property("yacl").toString().let {
-    if (it.contains('+')) it else "$it+$minecraftVersion-$loader"
-}
+val jeiMinecraftVersion = findProperty("jei_minecraft_version")?.toString() ?: minecraftVersion.toString()
+val emiVersion = property("emi").toString().let { if ('+' in it) it else "$it+$minecraftVersion" }
 
 version = "${mod.version}-$loader+$minecraftVersion"
 group = mod.group
 base.archivesName.set(mod.name)
 
 repositories {
-    mavenLocal()
     mavenCentral()
     exclusiveContent {
         forRepository { maven("https://api.modrinth.com/maven") }
         filter { includeGroup("maven.modrinth") }
     }
-    maven("https://cursemaven.com")
-    maven("https://maven.neoforged.net/releases/")
-    maven("https://maven.isxander.dev/releases")
-    maven("https://maven.terraformersmc.com/")
-    maven("https://maven.ladysnake.org/releases")
-    maven("https://maven.enjarai.dev/releases")
-    maven("https://maven.shedaniel.me")
-    maven("https://maven.blamejared.com/")
-    maven("https://jitpack.io")
-    maven("https://maven.bawnorton.com/releases")
-    maven("https://maven.fallenbreath.me/releases")
+    maven("https://maven.isxander.dev/releases") { content { includeGroup("dev.isxander") } }
+    maven("https://maven.terraformersmc.com/") { content { includeGroup("com.terraformersmc"); includeGroup("dev.emi") } }
+    maven("https://maven.shedaniel.me") { content { includeGroup("me.shedaniel"); includeGroup("me.shedaniel.cloth") } }
+    maven("https://maven.blamejared.com/") { content { includeGroup("mezz.jei") } }
+    maven("https://maven.enjarai.dev/mirrors/") { content { includeGroup("com.github.bawnorton.mixinsquared") } }
+    maven("https://maven.fabricmc.net/") { content { includeGroup("net.fabricmc"); includeGroup("net.fabricmc.fabric-api") } }
+    maven("https://maven.quiltmc.org/repository/release/") { content { includeGroup("org.quiltmc"); includeGroup("org.quiltmc.parsers") } }
+    maven("https://maven.neoforged.net/releases/") { content { includeGroup("net.neoforged") } }
 }
 
 dependencies {
     minecraft("com.mojang:minecraft:$minecraftVersion")
-    modImplementation("com.bawnorton.runtimetrims:runtimetrims-$loader:$runtimeTrimsVersion") {
-        exclude("com.bawnorton.allthetrims")
+    modImplementation("maven.modrinth:runtimetrims:POwV8W5M") {
+        exclude(group = "maven.modrinth", module = "allthetrims")
     }
 
+    val yaclVersion = property("yacl").toString().let { if ('+' in it) it else "$it+$minecraftVersion-$loader" }
     modImplementation("dev.isxander:yet-another-config-lib:$yaclVersion")
 
     modCompileOnly("me.shedaniel:RoughlyEnoughItems-$loader:${property("rei")}")
     modCompileOnly("me.shedaniel.cloth:cloth-config-$loader:${property("cloth_config")}")
 
-    modCompileOnly("dev.emi:emi-$loader:${property("emi")}+$minecraftVersion:api")
-    modCompileOnly("dev.emi:emi-$loader:${property("emi")}+$minecraftVersion")
+    modCompileOnly("dev.emi:emi-$loader:$emiVersion:api")
+    modCompileOnly("dev.emi:emi-$loader:$emiVersion")
 
-    modCompileOnly("mezz.jei:jei-$minecraftVersion-$loader-api:${property("jei")}") { isTransitive = false }
-    modCompileOnly("mezz.jei:jei-$minecraftVersion-$loader:${property("jei")}") { isTransitive = false }
+    modCompileOnly("mezz.jei:jei-$jeiMinecraftVersion-$loader-api:${property("jei")}") { isTransitive = false }
+    modCompileOnly("mezz.jei:jei-$jeiMinecraftVersion-$loader:${property("jei")}") { isTransitive = false }
 
     modImplementation("maven.modrinth:modernfix:${property("modernfix")}")
     modImplementation("maven.modrinth:iris:${property("iris")}")
@@ -76,13 +69,13 @@ loom {
         runDir = "../../run"
     }
 
-    runConfigs["client"].apply {
-        vmArgs("-Dmixin.debug.export=true")
-        programArgs("--username=Bawnorton")
-    }
 }
 
 tasks {
+    jar {
+        from(rootProject.file("LICENSE"))
+    }
+
     withType<JavaCompile> {
         options.release = minecraftVersion.javaVersion()
     }
@@ -94,23 +87,6 @@ tasks {
         filesMatching("allthetrims-compat.mixins.json5") {
             expand(refmap)
         }
-    }
-
-    processResources {
-        val modMetadata = mapOf(
-            "version" to mod.version,
-            "minecraft_dependency" to mod.minecraftDependency,
-            "loader_version" to loader.getVersion(),
-            "java" to minecraftVersion.javaVersion()
-        )
-
-        inputs.properties(modMetadata)
-        filesMatching("META-INF/neoforge.mods.toml") { expand(modMetadata) }
-        filesMatching("fabric.mod.json") { expand(modMetadata) }
-    }
-
-    jar {
-        from(rootProject.file("LICENSE"))
     }
 }
 
@@ -150,10 +126,7 @@ if(loader.isFabric) {
 
         modImplementation("com.terraformersmc:modmenu:${property("mod_menu")}")
 
-        modImplementation("maven.modrinth:elytra-trims:${property("elytra_trims")}")
-        modRuntimeOnly("net.fabricmc:fabric-language-kotlin:1.12.3+kotlin.2.0.21")
-        modRuntimeOnly("me.fallenbreath:conditional-mixin-fabric:0.6.3")
-
+        modCompileOnly("maven.modrinth:elytra-trims:${property("elytra_trims")}")
         modCompileOnly("maven.modrinth:show-me-your-skin:${property("show_me_your_skin")}")
         modCompileOnly("maven.modrinth:female-gender:${property("wildfire_gender")}")
         modCompileOnly("maven.modrinth:mythicmetals:${property("mythic_metals")}")
@@ -165,6 +138,19 @@ if(loader.isFabric) {
 
         mappings("net.fabricmc:yarn:$minecraftVersion+build.${property("yarn_build")}:v2")
     }
+
+    tasks {
+        processResources {
+            val modMetadata = mapOf(
+                "version" to mod.version,
+                "minecraft_dependency" to mod.minecraftDependency,
+                "java" to minecraftVersion.javaVersion(),
+            )
+
+            inputs.properties(modMetadata)
+            filesMatching("fabric.mod.json") { expand(modMetadata) }
+        }
+    }
 }
 
 if (loader.isNeoForge) {
@@ -173,8 +159,6 @@ if (loader.isNeoForge) {
 
         compileOnly(annotationProcessor("com.github.bawnorton.mixinsquared:mixinsquared-common:0.2.0-beta.6")!!)
         implementation(include("com.github.bawnorton.mixinsquared:mixinsquared-forge:0.2.0-beta.6")!!)
-        compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.4.1")!!)
-        implementation(include("io.github.llamalad7:mixinextras-neoforge:0.4.1")!!)
 
         modCompileOnly("maven.modrinth:elytra-trims:${property("elytra_trims")}").stripAw(project)
 
@@ -189,6 +173,17 @@ if (loader.isNeoForge) {
     }
 
     tasks {
+        processResources {
+            val modMetadata = mapOf(
+                "version" to mod.version,
+                "minecraft_dependency" to mod.minecraftDependency,
+                "loader_version" to loader.getVersion()
+            )
+
+            inputs.properties(modMetadata)
+            filesMatching("META-INF/neoforge.mods.toml") { expand(modMetadata) }
+        }
+
         remapJar {
             atAccessWideners.add(awName)
         }
